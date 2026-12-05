@@ -47,6 +47,8 @@ So the plan is not sent on every restart while code is changing:
 gatekeeper:
   sync:
     dry-run: ${GATEKEEPER_SYNC_DRY_RUN:true}
+  hmac:
+    enabled: ${GATEKEEPER_HMAC_ENABLED:true}
 logging:
   level:
     cloud.gatekeeper: DEBUG
@@ -54,7 +56,34 @@ logging:
 
 Turn dry-run off once routes are stable and it is time to approve the plan.
 
-## .env.example
+**HMAC and credentials:** with `hmac.enabled: true`, the application refuses to start without `client-id` and `hmac.secret`, even in dry-run. While the user has no credentials yet, start with `GATEKEEPER_HMAC_ENABLED=false` (only to boot and check the dry-run plan; calls to the cloud API will not be authorized). As soon as credentials exist, remove that override: HMAC must be on against the real API.
+
+## Environment variables
+
+Spring Boot and the SDK **do not read `.env` files**. Set the variables in the process environment.
+
+Bash / zsh:
+
+```bash
+export GATEKEEPER_TENANT_ID=...
+export GATEKEEPER_CLIENT_ID=...
+export GATEKEEPER_HMAC_SECRET=...
+export GATEKEEPER_ENVIRONMENT=dev
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev     # or ./gradlew bootRun --args='--spring.profiles.active=dev'
+```
+
+PowerShell:
+
+```powershell
+$env:GATEKEEPER_TENANT_ID = "..."
+$env:GATEKEEPER_CLIENT_ID = "..."
+$env:GATEKEEPER_HMAC_SECRET = "..."
+$env:GATEKEEPER_ENVIRONMENT = "dev"
+```
+
+IntelliJ / VS Code: put them in the run configuration's environment variables.
+
+Keep a `.env.example` with names only, as documentation:
 
 ```
 GATEKEEPER_TENANT_ID=
@@ -64,7 +93,7 @@ GATEKEEPER_ENVIRONMENT=dev
 GATEKEEPER_SYNC_DRY_RUN=true
 ```
 
-Make sure `.env` is in `.gitignore`. Never commit real values.
+If the user keeps a local `.env`, make sure it is in `.gitignore` and remind them it must be loaded by the shell or IDE (e.g. `set -a; source .env; set +a`), not by the application. Never commit real values.
 
 ## Projects with Spring Security
 

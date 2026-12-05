@@ -23,7 +23,7 @@ Follow in order. At each **Stop**, show the result and wait for the user to conf
 
 ### 1. Check the project
 
-- Confirm Spring Boot **3.5+** and Java **17+** (`pom.xml` or `build.gradle`). If not, say so and stop: the SDK requires these versions.
+- Confirm Spring Boot **3.5.x** and Java **17+** (`pom.xml` or `build.gradle`). Below 3.5, say so and stop. **Spring Boot 4 is not supported by the SDK yet** (new projects from Spring Initializr default to 4): for a new project, pin the parent/plugin to the latest 3.5.x; for an existing Boot 4 project, tell the user and stop.
 - Identify Maven or Gradle, the base package and the `@RestController`s.
 - Check for existing Spring Security, custom JWT or another login provider. If present, explain that GatekeeperID will take over authorization of the annotated routes and ask how the user wants to coexist with what already exists.
 
@@ -40,7 +40,11 @@ Ask whether the user already has a GatekeeperID account.
 | `GATEKEEPER_CLIENT_ID` | SDK integration Client ID |
 | `GATEKEEPER_HMAC_SECRET` | SDK integration HMAC secret |
 
-**Never** write the values into code, `application.yml` or any committed file. Create a `.env.example` with names only, make sure `.env` is in `.gitignore`, and tell the user to set the variables in their environment or local `.env`. If they paste a secret in the chat, use it only to set the local variable and do not repeat the value.
+**Never** write the values into code, `application.yml` or any committed file. If they paste a secret in the chat, use it only to set the local variable and do not repeat the value.
+
+**The SDK and Spring Boot do not read `.env` files.** The variables must be in the process environment: exported in the shell, set in the IDE run configuration, or in the deploy platform. Create a `.env.example` with names only as documentation, keep `.env` in `.gitignore`, and show the exact command for the user's shell (see [references/configuration.md](references/configuration.md)).
+
+With `hmac.enabled: true`, **the application does not start without `client-id` and `hmac.secret`, even in dry-run.** If the user has no credentials yet, the dev profile turns HMAC off (see the configuration reference); turn it back on as soon as credentials exist.
 
 ### 3. Install the SDK
 
@@ -81,8 +85,10 @@ Then propose permissions following [references/permissions.md](references/permis
 1. Group endpoints by resource and action (`orders:read`, `orders:approve`).
 2. Ask what the code cannot tell: which roles exist in the business (e.g. customer, agent, admin), which routes are public, and whether any action needs its own permission.
 3. If the user already knows the permissions they want, use theirs.
+4. **Flag sensitive permissions** (salaries, personal data, everyone's records, money, deletion). For each one, ask explicitly which roles may have it. Granting a broad permission to the wrong role is the most common mistake and the console does not warn about it.
+5. **Separate route rules from ownership rules.** GatekeeperID decides "may this role call this route". It does not decide "this user may only see their own record". For ownership, plan a separate route (e.g. `GET /employees/me`) that filters by the signed-in user's `external_id` in the application (see [references/permissions.md](references/permissions.md)).
 
-**Stop:** show the table `method | path | permission | description` and the proposed roles → permissions. Continue only after the user agrees.
+**Stop:** show the table `method | path | permission | description`, the proposed roles → permissions (sensitive ones highlighted) and any ownership rules. Continue only after the user agrees.
 
 ### 6. Protect the routes
 
@@ -94,6 +100,9 @@ Then propose permissions following [references/permissions.md](references/permis
 ### 7. Login and sign-up (BFF)
 
 If the application needs its own login, create the auth controller as in [references/auth-bff.md](references/auth-bff.md): login, sign-up, refresh, logout and `/me`, plus Google login, password recovery and password change if the user wants them. Store domain data (address, preferences) in the application's database linked by `external_id`, never in GatekeeperID.
+
+- The access token lasts about **5 minutes** (`expires_in`). If there is a front end, it must call `/auth/refresh` before expiry or on a 401; otherwise users are logged out constantly. Tell the user and, if the front end is in the project, implement it.
+- Sign-up does not return a session. To sign the user in right after sign-up, call login next.
 
 ### 8. Start in dry-run
 
@@ -107,7 +116,7 @@ Check that `N` matches the number of annotated routes. If you see `nenhuma rota 
 
 ### 9. Send and approve the plan
 
-Turn dry-run off (`GATEKEEPER_SYNC_DRY_RUN=false`) and restart. The log should show `aguardando aprovação no painel` ("waiting for approval in the console") with the `plan_id`.
+Turn dry-run off (`GATEKEEPER_SYNC_DRY_RUN=false`) and restart. Look for the `GateKeeper integration-plan` log line with a `plan_id`. Depending on the SDK version it reads `aguardando aprovação no painel` ("waiting for approval in the console") or a generic line with `status=null`; both mean the plan was received. What matters is the `plan_id` and the plan showing up as pending in the console.
 
 **Stop** and guide the user through the console, as in [references/console.md](references/console.md):
 
@@ -125,7 +134,9 @@ Generate an integration test or a `curl` script with these three cases. To get a
 
 ### 11. Wrap up
 
-Give a summary: dependency and version, required variables, protected routes by permission, roles to create in the console, what still depends on the user (approve the plan, create roles) and how to test.
+Give a summary: dependency and version, required variables (and how to set them in the user's shell), protected routes by permission, the roles → permissions table to create in the console with sensitive permissions highlighted, ownership rules implemented in the application, what still depends on the user (approve the plan, create roles) and how to test.
+
+Also list what is not done yet for production, when it applies: refresh in the front end, logout, password recovery, HMAC on with real credentials, and MFA (GatekeeperID does not offer MFA yet; mention it if the system handles sensitive data).
 
 ## Rules
 

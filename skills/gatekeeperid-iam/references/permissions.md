@@ -71,3 +71,26 @@ Roles are created in the console (Roles), not in code. Give the user a ready tab
 | `ADMIN` | all of the above + `orders:approve` |
 
 The default sign-up role (`gatekeeper.auth.gk-role-default-register`) must be in this table.
+
+## Sensitive permissions
+
+Mark permissions that expose salaries, personal data, everyone's records, money or deletion. In the roles table, highlight them and confirm with the user, role by role, who may have them. The console grants whatever is ticked without warning, so a broad permission such as `employees:read` on the default role exposes everyone's data to every signed-in user. Prefer giving the default sign-up role only the minimum.
+
+## Ownership rules (row level)
+
+GatekeeperID answers "may this role call this route?". It does not answer "may this user see this record?". Keep that in the application:
+
+- Create a dedicated route for "my own data", protected by a narrow permission, that ignores ids from the request and uses the signed-in user's `external_id`:
+
+```java
+@GetMapping("/employees/me")
+@GatekeeperProtected(permission = GatekeeperPermissions.EMPLOYEES_READ_OWN, description = "Read own employee record")
+public Employee me(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+  String externalId = gatekeeper.me(bearer(authorization)).externalId();
+  return employees.findByExternalId(externalId).orElseThrow();
+}
+```
+
+- Keep the broad list (`GET /employees`) under a broad permission given only to the roles that may see everyone.
+- Never trust an id or `external_id` sent by the client for ownership checks.
+
