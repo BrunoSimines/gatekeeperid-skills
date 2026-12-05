@@ -1,0 +1,11 @@
+{
+  "name": "gatekeeperid",
+  "owner": { "name": "GatekeeperID" },
+  "plugins": [
+    {
+      "name": "gatekeeperid",
+      "source": "./",
+      "description": "Skills for AI coding agents to integrate GatekeeperID IAM into your project."
+    }
+  ]
+}
