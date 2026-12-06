@@ -27,8 +27,12 @@ mkdir -p ~/.claude/skills && cp -r skills/gatekeeperid-iam ~/.claude/skills/
 
 Then just ask, for example: "integrate GatekeeperID into this API" or "why is this route returning 403?".
 
+## Walkthrough
+
+Step by step, with an example API and what stays with you: [Login and permissions in Spring Boot with Claude Code or Cursor](https://gatekeeperid.cloud/en/blog/login-permissoes-spring-boot-claude-code-cursor) ([em português](https://gatekeeperid.cloud/blog/login-permissoes-spring-boot-claude-code-cursor)).
+
 ## Project requirements
 
-- Java 17+ and Spring Boot 3.5+
-- A GatekeeperID account with a tenant (https://gatekeeperid.cloud)
+- Java 17+ and Spring Boot 3.5.x. **Spring Boot 4 is not supported by the SDK yet**, and it is the Spring Initializr default: for a new project, pick the 3.5 line
+- A free GatekeeperID account (https://gatekeeperid.cloud)
 - Python 3, for the endpoint listing script
