@@ -144,3 +144,4 @@ Also list what is not done yet for production, when it applies: refresh in the f
 - Any permission or route change produces a new plan on the next startup (the fingerprint changes) and needs a new approval. Tell the user.
 - `fail-mode: DENY` is the default and the right choice for production. Do not switch to `ALLOW` unless the user asks and understands that, with GatekeeperID unreachable, routes become open.
 - Common errors and situations: [references/troubleshooting.md](references/troubleshooting.md).
+- Limit errors (`END_USER_LIMIT`, `SESSION_LIMIT`), plan questions, prices, or a user count: follow [references/plans-and-limits.md](references/plans-and-limits.md). Always read prices and limits from the live pricing page, never from memory.
