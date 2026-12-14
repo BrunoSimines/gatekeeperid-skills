@@ -30,7 +30,7 @@ Use the page in the user's language. If the page cannot be fetched, say so and s
 
 Then:
 
-1. Ask for (or find in the conversation) the numbers that matter, all **for the whole company**: users who sign in per month, peak concurrent sessions, how many tenants (customers or environments), how many console administrators and applications. A rough estimate is fine.
+1. Ask for (or find in the conversation) the numbers that matter, all **for the whole company**: users who sign in per month, peak concurrent sessions, how many applications (each one has its own users) and how many console administrators. A rough estimate is fine.
 2. Pick the **cheapest plan whose every limit covers those numbers**, with some room to grow (about 20%). If one number alone pushes to a bigger plan, say which one.
 3. Answer with: the recommended plan, its price as shown on the page, which limit decided it, and the link to the page. If a smaller plan covers today but not the expected growth, mention both.
 4. Above the largest listed plan, point to the contact option on the page.
