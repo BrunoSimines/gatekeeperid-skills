@@ -9,7 +9,7 @@ When the customer's company reaches a plan limit, sign-up and login calls answer
 | `END_USER_LIMIT` | The company reached its user limit. | Only **new** users: sign-up and first social login are refused. Existing users keep signing in. |
 | `SESSION_LIMIT` | The company reached its concurrent session limit. | Only **new** logins are refused; nobody signed in is logged out. It clears as sessions end. |
 
-Limits count the **whole company** (all of its tenants together), not each tenant.
+Each application keeps its own users, but limits count the **whole company** (all of its applications together).
 
 In the application:
 
