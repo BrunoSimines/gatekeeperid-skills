@@ -31,6 +31,10 @@ After a user's role changes, their sessions are revoked: they must sign in again
 | `NO_CHANGES` | Nothing changed since the last plan. |
 | `integration-plan sync failed` | Wrong credentials, HMAC off in production, or no network. Check `tenant-id`, `client-id`, `hmac.secret` and `base-url`. |
 
+## 409 with `END_USER_LIMIT` or `SESSION_LIMIT`
+
+The company reached a plan limit. See [plans-and-limits.md](plans-and-limits.md): handle the error in the app and recommend a plan from the live pricing page.
+
 ## 5xx or unavailable
 
 With `fail-mode: DENY`, if GatekeeperID does not answer, the route returns the error status (or 503). This is the safe behavior. Check network and `base-url` before considering `ALLOW`.
