@@ -55,17 +55,47 @@ public class AuthController {
 { "access_token": "...", "refresh_token": "...", "expires_in": 300, "external_id": "gk-..." }
 ```
 
+## external_id: linking your user to GatekeeperID
+
+`external_id` (attribute `GK_EXTERNAL_ID`) is the key that links the user in the application's database to the user in GatekeeperID. GatekeeperID holds login, password and GK_ROLE. The application holds the rest, keyed by `external_id`. It comes back in `login`, `refresh`, `exchangeSocialCode` and `me`.
+
+Who sets it:
+
+| Option | When | How |
+|---|---|---|
+| The application | It already has users, or wants its own id as the key | Pass the id in `RegisterRequest.externalId` |
+| GatekeeperID (SDK) | New application, no users table yet | Pass `null`; the SDK generates `gk-{uuid}` (needs `gatekeeper.auth.auto-generate-external-id: true`, the default). Store the returned value |
+| GatekeeperID (Google) | User's first sign-in with Google | Created from the Google account id. Read it from `me()` and create the local record on first login |
+
+Rules:
+
+- **Unique in the tenant.** GatekeeperID does not reject a duplicate. With two users on the same value, `updateUserGkRole` acts on one of them.
+- **Stable.** Do not change it after the user exists. An admin can edit it in the console, but the application's records stay on the old value.
+- **Never from the request.** For "my own data", take it from `me()` with the user's token, never from a body or query parameter.
+
 ## Sign-up
 
-`RegisterRequest(email, password, externalId, name, lastName, gkRole)`. `externalId` and `gkRole` may be `null`: the SDK applies `gk-role-default-register` and generates the `external_id`.
+`RegisterRequest(email, password, externalId, name, lastName, gkRole)`. `gkRole` may be `null`: the SDK applies `gk-role-default-register`. For `externalId`, see the table above.
 
-If the application has its own profile (address, phone, preferences), sign up in GatekeeperID first and store the profile in the application's database with the returned `external_id`:
+**The application sets the id** (it already has a users table):
+
+```java
+User user = users.create(body.email(), body.firstName(), body.lastName()); // id from the application
+gatekeeper.register(new RegisterRequest(
+    body.email(), body.password(), user.getId().toString(), body.firstName(), body.lastName(), null));
+```
+
+If GatekeeperID rejects the sign-up (e-mail already in use, weak password), undo the local insert, or create the local user only after `register` succeeds.
+
+**GatekeeperID generates the id** (new application):
 
 ```java
 RegisterResponse gk = gatekeeper.register(
     new RegisterRequest(body.email(), body.password(), null, body.firstName(), body.lastName(), null));
-profiles.create(gk.externalId(), body.address());
+profiles.create(gk.externalId(), body.address()); // column external_id, unique
 ```
+
+**Existing users** (migration): create each one in GatekeeperID with `externalId` = their current id. The application's tables do not change.
 
 ## Change a user's role
 
@@ -118,6 +148,8 @@ public AuthSessionResponse socialExchange(@PathVariable String provider,
 ```
 
 The front end calls `start`, redirects to the returned URL and, on return, sends the `code` to `exchange`. The provider is `google`.
+
+After `exchange`, call `me()` with the new token and look up the local record by `externalId()`. If none exists, it is the user's first Google sign-in: create the record now. A user who already had an e-mail and password account keeps their `external_id` when they sign in with Google for the first time.
 
 ## Errors
 

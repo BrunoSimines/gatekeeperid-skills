@@ -15,6 +15,9 @@ You will integrate GatekeeperID IAM into the user's API, from zero to the first 
 - At startup the SDK reads every annotated route and sends an **integration plan** (method, path, permission, description). The plan stays **PENDING** until someone approves it in the console, under **Integration Plans**. Before approval, every protected route answers **403** (`route_has_no_permissions_defined`). This is expected.
 - Each end user has a **GK_ROLE** (e.g. `USER`, `ADMIN`). The GK_ROLE points to a **role** in the tenant, and the role has **permissions**. Access is granted when the user's role has the permission the route requires.
 - Roles and the role → permissions mapping are managed **in the console**, under **Roles**. The `role` attribute of `@GatekeeperProtected` exists but is not sent in the plan today: do not rely on it to create roles.
+- Each end user has a **`external_id`** (attribute `GK_EXTERNAL_ID`). **It is how the user in the customer's system is linked to the user in GatekeeperID.** GatekeeperID keeps login, password and GK_ROLE; the application keeps everything else (profile, records, ownership) keyed by `external_id`. It comes back on login, refresh, Google exchange and `/me`. It can be set in two ways:
+  - **by the application:** it passes its own user id in `RegisterRequest.externalId` (the natural choice when the system already has a users table, or when migrating existing users);
+  - **by GatekeeperID:** the application passes `null` and the SDK generates `gk-{uuid}` (`gatekeeper.auth.auto-generate-external-id: true`, the default); the application stores the returned value.
 - The SDK does **not** create `/auth/login` by itself. The application exposes its own auth endpoints and delegates to `GatekeeperAuthService` (BFF pattern).
 
 ## Workflow
@@ -25,6 +28,7 @@ Follow in order. At each **Stop**, show the result and wait for the user to conf
 
 - Confirm Spring Boot **3.5.x** and Java **17+** (`pom.xml` or `build.gradle`). Below 3.5, say so and stop. **Spring Boot 4 is not supported by the SDK yet** (new projects from Spring Initializr default to 4): for a new project, pin the parent/plugin to the latest 3.5.x; for an existing Boot 4 project, tell the user and stop.
 - Identify Maven or Gradle, the base package and the `@RestController`s.
+- Look for an existing users table or entity (`User`, `Customer`, `Employee`...) and its id type. It decides who sets the `external_id` (step 7).
 - Check for existing Spring Security, custom JWT or another login provider. If present, explain that GatekeeperID will take over authorization of the annotated routes and ask how the user wants to coexist with what already exists.
 
 ### 2. Account and credentials
@@ -101,6 +105,13 @@ Then propose permissions following [references/permissions.md](references/permis
 
 If the application needs its own login, create the auth controller as in [references/auth-bff.md](references/auth-bff.md): login, sign-up, refresh, logout and `/me`, plus Google login, password recovery and password change if the user wants them. Store domain data (address, preferences) in the application's database linked by `external_id`, never in GatekeeperID.
 
+**Decide who sets the `external_id` before writing sign-up.** Explain to the user that it is the link between their user and the GatekeeperID user, and ask:
+
+- **The application already has users (or its own id it wants to keep):** pass that id as `externalId` on sign-up. Existing users are created in GatekeeperID with their current id, and nothing changes in the application's tables.
+- **New application, no users table yet:** pass `null`, let the SDK generate `gk-{uuid}`, and save the returned `external_id` in the application's table (column `external_id`, unique).
+
+Either way: the value must be **unique in the tenant** (GatekeeperID does not check duplicates), must **not change** after the user exists, and must never be read from the request body for authorization; always take it from the signed-in user (`/me`). Users who first sign in with **Google** get an `external_id` created by GatekeeperID (the Google account id); the application creates its local record on that first login, keyed by the value from `/me`. Details and code: [references/auth-bff.md](references/auth-bff.md#external_id-linking-your-user-to-gatekeeperid).
+
 - The access token lasts about **5 minutes** (`expires_in`). If there is a front end, it must call `/auth/refresh` before expiry or on a 401; otherwise users are logged out constantly. Tell the user and, if the front end is in the project, implement it.
 - Sign-up does not return a session. To sign the user in right after sign-up, call login next.
 
@@ -134,7 +145,7 @@ Generate an integration test or a `curl` script with these three cases. To get a
 
 ### 11. Wrap up
 
-Give a summary: dependency and version, required variables (and how to set them in the user's shell), protected routes by permission, the roles → permissions table to create in the console with sensitive permissions highlighted, ownership rules implemented in the application, what still depends on the user (approve the plan, create roles) and how to test.
+Give a summary: dependency and version, required variables (and how to set them in the user's shell), how the `external_id` is set (by the application or generated) and where it is stored, protected routes by permission, the roles → permissions table to create in the console with sensitive permissions highlighted, ownership rules implemented in the application, what still depends on the user (approve the plan, create roles) and how to test.
 
 Also list what is not done yet for production, when it applies: refresh in the front end, logout, password recovery, HMAC on with real credentials, and MFA (GatekeeperID does not offer MFA yet; mention it if the system handles sensitive data).
 
